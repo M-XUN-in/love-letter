@@ -1,0 +1,1031 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>情书 Love Letter · 在线联机</title>
+<script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
+<style>
+:root {
+  --bg: #1a0a2e; --panel: #2d1b4e; --gold: #c9a84c;
+  --text: #e8dcc8; --card-bg: #f5ead5; --card-border: #8b6914;
+  --red: #8b1a1a; --dark-text: #3e2b0f;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:var(--bg); font-family:'Georgia','Noto Serif SC',serif;
+  color:var(--text); min-height:100vh; display:flex; justify-content:center;
+  align-items:center; background-image:radial-gradient(ellipse at center,#2d1b4e 0%,#0d0518 100%);
+}
+.container{max-width:900px;width:100%;padding:16px;margin:0 auto}
+.title{text-align:center;font-size:2em;font-weight:bold;color:var(--gold);
+  text-shadow:0 0 20px rgba(201,168,76,0.5);letter-spacing:4px;margin-bottom:6px}
+.subtitle{text-align:center;color:#a08cc0;margin-bottom:14px;font-size:0.9em}
+.panel{
+  background:var(--panel);border:2px solid var(--gold);border-radius:14px;
+  padding:16px;margin-bottom:12px;box-shadow:0 4px 20px rgba(0,0,0,0.4);
+}
+.panel h3{color:var(--gold);border-bottom:1px solid #4a3570;padding-bottom:6px;margin-bottom:10px;font-size:1em}
+.btn{
+  padding:10px 20px;border:2px solid var(--gold);background:transparent;
+  color:var(--gold);font-size:0.95em;border-radius:24px;cursor:pointer;
+  transition:all 0.3s;font-family:inherit;margin:4px;display:inline-block;
+}
+.btn:hover{background:var(--gold);color:#1a0a2e}
+.btn:disabled{opacity:0.4;cursor:not-allowed}
+.btn.primary{background:var(--gold);color:#1a0a2e;font-weight:bold}
+.btn.danger{border-color:#c0392b;color:#e74c3c}
+.btn.small{padding:6px 14px;font-size:0.8em}
+input,select{
+  padding:8px 12px;font-size:0.95em;border-radius:8px;
+  border:1px solid var(--gold);background:#1e1035;color:var(--text);
+  font-family:inherit;width:100%;max-width:250px;
+}
+.players-grid{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.player-slot{
+  background:#1e1035;border:2px solid #4a3570;border-radius:10px;
+  padding:10px 12px;text-align:center;min-width:90px;transition:all 0.3s;
+}
+.player-slot.active{border-color:var(--gold);box-shadow:0 0 12px rgba(201,168,76,0.5);animation:glow 1.5s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 0 8px rgba(201,168,76,0.3)}50%{box-shadow:0 0 20px rgba(201,168,76,0.7)}}
+.player-slot.eliminated{opacity:0.4;border-color:#555}
+.player-slot.self{border-color:#3498db}
+.player-name{font-weight:bold;font-size:0.9em}
+.player-hearts{color:#e74c3c;font-size:0.85em}
+.player-status{font-size:0.7em;color:#a08cc0;margin-top:2px}
+.crown{color:var(--gold)}
+.card{
+  width:110px;height:165px;border-radius:10px;border:3px solid #8b6914;
+  background:linear-gradient(160deg,#f7eed8 0%,#e8d5b7 50%,#dcc9a0 100%);
+  display:inline-flex;flex-direction:column;align-items:center;
+  justify-content:space-between;padding:6px;
+  box-shadow:3px 3px 10px rgba(0,0,0,0.5);cursor:pointer;
+  transition:transform 0.2s,box-shadow 0.2s;position:relative;
+  color:var(--dark-text);text-align:center;margin:4px;
+}
+.card:hover{transform:translateY(-6px) scale(1.03);box-shadow:5px 10px 20px rgba(0,0,0,0.6)}
+.card.selected{border-color:#e74c3c;box-shadow:0 0 15px rgba(231,76,60,0.6)}
+.card .card-icon{font-size:2em;margin:2px 0}
+.card .card-name{font-weight:bold;font-size:0.95em}
+.card .card-power{font-size:2.2em;font-weight:bold;color:#8b1a1a;line-height:1}
+.card .card-skill{font-size:0.55em;color:#5a3e1b;line-height:1.2;padding:0 3px}
+.card-back{background:linear-gradient(160deg,#8b1a1a,#5a0e0e,#3d0808);border:3px solid #c9a84c;color:#c9a84c;justify-content:center;font-size:1.2em;letter-spacing:2px}
+.cards-row{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.overlay{
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  background:rgba(0,0,0,0.93);z-index:1000;display:flex;
+  flex-direction:column;align-items:center;justify-content:center;
+}
+.overlay .msg{font-size:1.2em;color:var(--gold);margin-bottom:16px;text-align:center;padding:0 20px}
+.overlay .card{transform:scale(1.1)}
+.info-row{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;margin-bottom:8px}
+.info-item{background:#1e1035;padding:6px 12px;border-radius:16px;font-size:0.8em}
+.info-item span{color:var(--gold);font-weight:bold}
+.notification{
+  position:fixed;top:16px;left:50%;transform:translateX(-50%);
+  background:var(--panel);border:2px solid var(--gold);border-radius:10px;
+  padding:10px 20px;z-index:2000;font-size:0.9em;animation:fadeInOut 2.5s forwards;
+}
+@keyframes fadeInOut{0%{opacity:0;top:0}15%{opacity:1;top:16px}75%{opacity:1;top:16px}100%{opacity:0;top:0}}
+@media(max-width:600px){
+  .title{font-size:1.5em}
+  .card{width:90px;height:140px}
+  .card .card-power{font-size:1.8em}
+  .card .card-icon{font-size:1.5em}
+  .card .card-name{font-size:0.8em}
+  .card .card-skill{font-size:0.5em}
+  .player-slot{min-width:70px;padding:8px}
+}
+</style>
+</head>
+<body>
+<div class="container" id="app">
+  <div class="title">💌 情 书</div>
+  <div class="subtitle">Love Letter · 4~6人线上联机</div>
+
+  <!-- 大厅面板 -->
+  <div class="panel" id="lobby-panel">
+    <h3>🏠 游戏大厅</h3>
+    <div style="text-align:center">
+      <div style="margin-bottom:12px">
+        <label>你的名字：</label>
+        <input type="text" id="my-name" placeholder="输入昵称" maxlength="8" value="玩家" style="width:160px">
+      </div>
+      <div style="margin-bottom:12px">
+        <button class="btn primary" onclick="createRoom()" style="font-size:1.1em;padding:12px 30px">
+          🏠 创建房间
+        </button>
+      </div>
+      <div style="margin:16px 0;color:#a08cc0">—— 或 ——</div>
+      <div>
+        <input type="text" id="room-id-input" placeholder="输入房间号" maxlength="20" style="width:200px;margin-bottom:8px">
+        <br>
+        <button class="btn primary" onclick="joinRoom()">🚪 加入房间</button>
+      </div>
+      <div style="margin-top:10px;font-size:0.7em;color:#a08cc0">
+        提示：房主创建房间后，将房间号发给好友即可加入
+      </div>
+    </div>
+  </div>
+
+  <!-- 房间面板 -->
+  <div class="panel" id="room-panel" style="display:none">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap">
+      <h3 style="margin:0;border:none;padding:0">🚪 房间号：<span id="room-id-display" style="color:var(--gold)">-</span></h3>
+      <div>
+        <span style="font-size:0.8em">人数：<span id="room-player-count">0</span>/<span id="room-max">6</span></span>
+        <button class="btn small primary" id="btn-start-game" onclick="hostStartGame()" disabled style="margin-left:8px">
+          ▶️ 开始游戏
+        </button>
+      </div>
+    </div>
+    <div class="players-grid" id="room-players" style="margin-top:10px"></div>
+    <div style="text-align:center;margin-top:8px;font-size:0.7em;color:#a08cc0" id="room-status">
+      等待更多玩家加入...
+    </div>
+  </div>
+
+  <!-- 游戏面板 -->
+  <div class="panel" id="game-panel" style="display:none">
+    <div class="info-row">
+      <div class="info-item">🎯 目标：<span id="target-score">-</span>❤️</div>
+      <div class="info-item">🃏 牌库：<span id="deck-count">-</span>张</div>
+      <div class="info-item">👤 回合：<span id="current-player-name">-</span></div>
+    </div>
+    <div class="players-grid" id="game-players"></div>
+    <div style="text-align:center;margin-top:8px">
+      <div id="my-hand-area" style="margin-bottom:8px"></div>
+      <div id="action-area"></div>
+    </div>
+  </div>
+
+  <!-- 弃牌展示 -->
+  <div class="panel" id="discard-panel" style="display:none">
+    <h3>🗂️ 已打出的卡牌</h3>
+    <div class="cards-row" id="discard-area"></div>
+  </div>
+</div>
+
+<!-- 通知浮层 -->
+<div id="notification" class="notification" style="display:none"></div>
+
+<script>
+// ==================== 卡牌定义 ====================
+const CARD_DEFS = {
+  guard:    {id:'guard',name:'卫兵',power:1,icon:'🛡️',skill:'猜中对手手牌即淘汰',count:5},
+  priest:   {id:'priest',name:'神父',power:2,icon:'✝️',skill:'查看一名对手手牌',count:2},
+  baron:    {id:'baron',name:'男爵',power:3,icon:'⚔️',skill:'比大小，小者出局',count:2},
+  handmaid: {id:'handmaid',name:'侍女',power:4,icon:'👩‍🦰',skill:'免疫一回合',count:2},
+  prince:   {id:'prince',name:'王子',power:5,icon:'🤴',skill:'强制弃牌重抽',count:2},
+  king:     {id:'king',name:'国王',power:6,icon:'👑',skill:'交换手牌',count:1},
+  countess: {id:'countess',name:'伯爵夫人',power:7,icon:'👸',skill:'有国王/王子须打出',count:1},
+  princess: {id:'princess',name:'公主',power:8,icon:'💝',skill:'打出即出局',count:1}
+};
+
+// ==================== 全局状态 ====================
+let localPlayer = { id: null, name: '', isHost: false };
+let peer = null;
+let connections = {}; // peerId -> DataConnection
+let roomId = null;
+let gameState = null; // 仅房主维护完整状态，其他玩家只读
+let myHand = []; // 我的手牌
+let isMyTurn = false;
+let pendingAction = null; // 等待用户选择目标
+
+// ==================== PeerJS 初始化 ====================
+function initPeer() {
+  const name = document.getElementById('my-name').value.trim() || '玩家';
+  localPlayer.name = name;
+  // 生成随机ID，避免冲突
+  const peerId = 'loveletter-' + Math.random().toString(36).substr(2, 9);
+  peer = new Peer(peerId, {
+    // 备用信令服务器
+    host: '0.peerjs.com',
+    port: 443,
+    secure: true,
+    debug: 0
+  });
+
+  peer.on('open', (id) => {
+    localPlayer.peerId = id;
+    console.log('PeerJS 已连接，ID:', id);
+  });
+
+  peer.on('connection', (conn) => {
+    handleIncomingConnection(conn);
+  });
+
+  peer.on('error', (err) => {
+    showNotification('连接失败：' + err.message + '，请刷新重试');
+    console.error('PeerJS error:', err);
+  });
+
+  peer.on('disconnected', () => {
+    showNotification('连接断开，正在重连...');
+    peer.reconnect();
+  });
+}
+
+function handleIncomingConnection(conn) {
+  conn.on('open', () => {
+    connections[conn.peer] = conn;
+    setupConnectionListeners(conn);
+    if (localPlayer.isHost) {
+      // 告诉新玩家当前房间信息
+      conn.send({ type: 'welcome', hostId: localPlayer.peerId, playerCount: Object.keys(connections).length + 1 });
+      broadcastRoomUpdate();
+    }
+  });
+}
+
+function setupConnectionListeners(conn) {
+  conn.on('data', (data) => {
+    handleMessage(conn.peer, data);
+  });
+  conn.on('close', () => {
+    delete connections[conn.peer];
+    if (localPlayer.isHost) broadcastRoomUpdate();
+    showNotification('有玩家离开了房间');
+  });
+  conn.on('error', (err) => {
+    console.error('Connection error:', err);
+    delete connections[conn.peer];
+  });
+}
+
+function connectToPeer(peerId) {
+  return new Promise((resolve, reject) => {
+    const conn = peer.connect(peerId, { reliable: true });
+    conn.on('open', () => {
+      connections[peerId] = conn;
+      setupConnectionListeners(conn);
+      resolve(conn);
+    });
+    conn.on('error', (err) => {
+      reject(err);
+    });
+    // 超时处理
+    setTimeout(() => {
+      if (!connections[peerId]) reject(new Error('连接超时'));
+    }, 10000);
+  });
+}
+
+// ==================== 消息处理 ====================
+function handleMessage(fromPeerId, data) {
+  switch(data.type) {
+    case 'welcome':
+      localPlayer.isHost = false;
+      roomId = data.hostId;
+      document.getElementById('room-id-display').textContent = roomId;
+      showRoomPanel();
+      break;
+    case 'room_update':
+      updateRoomDisplay(data.players);
+      break;
+    case 'game_start':
+      startGameClient(data.gameState);
+      break;
+    case 'game_state':
+      updateGameState(data.gameState);
+      break;
+    case 'your_hand':
+      myHand = data.cards;
+      renderMyHand();
+      break;
+    case 'your_turn':
+      isMyTurn = true;
+      showNotification('轮到你了！请选择一张牌打出');
+      renderMyHand();
+      document.getElementById('action-area').innerHTML = '';
+      break;
+    case 'choose_target':
+      pendingAction = data;
+      showTargetSelection(data);
+      break;
+    case 'guess_card':
+      showGuessDialog(data);
+      break;
+    case 'notification':
+      showNotification(data.message);
+      break;
+    case 'round_end':
+      showNotification(data.message);
+      if (data.gameOver) {
+        setTimeout(() => {
+          alert(data.message + '\n\n游戏结束！');
+          resetToLobby();
+        }, 1500);
+      }
+      break;
+    case 'player_left':
+      showNotification(data.message);
+      if (localPlayer.isHost) broadcastRoomUpdate();
+      break;
+  }
+}
+
+function sendToHost(data) {
+  if (roomId && connections[roomId]) {
+    connections[roomId].send(data);
+  }
+}
+
+function broadcastToAll(data) {
+  Object.values(connections).forEach(conn => {
+    if (conn.open) conn.send(data);
+  });
+}
+
+function sendToPlayer(peerId, data) {
+  if (connections[peerId] && connections[peerId].open) {
+    connections[peerId].send(data);
+  }
+}
+
+// ==================== 房间管理 ====================
+function createRoom() {
+  if (!peer || !peer.id) {
+    initPeer();
+    setTimeout(() => createRoom(), 500);
+    return;
+  }
+  localPlayer.isHost = true;
+  roomId = peer.id;
+  document.getElementById('room-id-display').textContent = roomId;
+  document.getElementById('room-max').textContent = '6';
+  document.getElementById('room-player-count').textContent = '1';
+  showRoomPanel();
+  updateRoomDisplay([{ name: localPlayer.name, isHost: true }]);
+  showNotification('房间已创建！将房间号发给好友即可加入');
+}
+
+async function joinRoom() {
+  const roomIdInput = document.getElementById('room-id-input').value.trim();
+  if (!roomIdInput) { showNotification('请输入房间号'); return; }
+  if (!peer || !peer.id) {
+    initPeer();
+    await new Promise(r => setTimeout(r, 800));
+  }
+  try {
+    roomId = roomIdInput;
+    await connectToPeer(roomId);
+    localPlayer.isHost = false;
+    document.getElementById('room-id-display').textContent = roomId;
+    showRoomPanel();
+    showNotification('已加入房间，等待房主开始游戏...');
+  } catch(e) {
+    showNotification('加入失败：' + e.message + '，请检查房间号是否正确');
+    roomId = null;
+  }
+}
+
+function showRoomPanel() {
+  document.getElementById('lobby-panel').style.display = 'none';
+  document.getElementById('room-panel').style.display = 'block';
+  document.getElementById('game-panel').style.display = 'none';
+  document.getElementById('discard-panel').style.display = 'none';
+}
+
+function broadcastRoomUpdate() {
+  const players = [{ name: localPlayer.name, isHost: true, peerId: localPlayer.peerId }];
+  Object.keys(connections).forEach(peerId => {
+    players.push({ name: '玩家', isHost: false, peerId: peerId });
+  });
+  // 广播给所有人
+  const allPlayers = [...players];
+  // 自己也更新
+  updateRoomDisplay(allPlayers);
+  // 发送给其他人
+  Object.entries(connections).forEach(([peerId, conn]) => {
+    if (conn.open) {
+      conn.send({ type: 'room_update', players: allPlayers });
+    }
+  });
+  document.getElementById('room-player-count').textContent = allPlayers.length;
+  document.getElementById('btn-start-game').disabled = allPlayers.length < 4;
+  if (allPlayers.length >= 4) {
+    document.getElementById('room-status').textContent = '人数已够，可以开始游戏！';
+  }
+}
+
+function updateRoomDisplay(players) {
+  document.getElementById('room-player-count').textContent = players.length;
+  const grid = document.getElementById('room-players');
+  grid.innerHTML = players.map((p, i) => `
+    <div class="player-slot">
+      <div class="player-name">${p.name || '玩家'}${p.isHost ? ' 👑' : ''}</div>
+      <div style="font-size:0.7em;color:#888">${p.isHost ? '房主' : '已加入'}</div>
+    </div>
+  `).join('');
+  if (localPlayer.isHost) {
+    document.getElementById('btn-start-game').disabled = players.length < 4;
+  }
+}
+
+// ==================== 游戏逻辑（房主端） ====================
+function createDeck() {
+  let deck = [];
+  Object.values(CARD_DEFS).forEach(def => {
+    for (let i = 0; i < def.count; i++) {
+      deck.push({ ...def, uid: def.id + '-' + i + '-' + Math.random().toString(36).substr(2,4) });
+    }
+  });
+  return shuffle(deck);
+}
+
+function shuffle(arr) {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function hostStartGame() {
+  if (!localPlayer.isHost) return;
+  const allPeerIds = [localPlayer.peerId, ...Object.keys(connections)];
+  const playerCount = allPeerIds.length;
+  if (playerCount < 4) { showNotification('至少需要4名玩家'); return; }
+
+  const targetScores = {4:4, 5:4, 6:3};
+  gameState = {
+    players: allPeerIds.map((pid, i) => ({
+      peerId: pid,
+      name: pid === localPlayer.peerId ? localPlayer.name : ('玩家' + (i+1)),
+      hand: null,
+      playedCards: [],
+      hearts: 0,
+      eliminated: false,
+      protected: false,
+      index: i
+    })),
+    deck: createDeck(),
+    discardPile: [],
+    removedCard: null,
+    currentPlayerIndex: 0,
+    round: 0,
+    targetScore: targetScores[playerCount] || 4,
+    gameOver: false,
+    phase: 'playing'
+  };
+
+  startNewRoundHost();
+  broadcastGameStart();
+}
+
+function broadcastGameStart() {
+  // 发送给每个玩家其私密手牌和公开游戏状态
+  gameState.players.forEach(p => {
+    const publicState = getPublicGameState();
+    const privateData = {
+      type: 'game_start',
+      gameState: publicState,
+      yourHand: p.hand ? [p.hand] : []
+    };
+    if (p.peerId === localPlayer.peerId) {
+      myHand = privateData.yourHand;
+      handleGameStartClient(publicState, privateData.yourHand);
+    } else if (connections[p.peerId]) {
+      connections[p.peerId].send(privateData);
+    }
+  });
+}
+
+function startNewRoundHost() {
+  gameState.round++;
+  gameState.deck = createDeck();
+  gameState.discardPile = [];
+  gameState.removedCard = gameState.deck.pop();
+  gameState.currentPlayerIndex = Math.floor(Math.random() * gameState.players.length);
+
+  gameState.players.forEach(p => {
+    p.hand = null;
+    p.playedCards = [];
+    p.eliminated = false;
+    p.protected = false;
+  });
+
+  // 每人发1张
+  gameState.players.forEach(p => {
+    if (gameState.deck.length > 0) p.hand = gameState.deck.pop();
+  });
+
+  sendGameStateToAll();
+  startPlayerTurnHost();
+}
+
+function getPublicGameState() {
+  return {
+    players: gameState.players.map(p => ({
+      peerId: p.peerId,
+      name: p.name,
+      hearts: p.hearts,
+      eliminated: p.eliminated,
+      protected: p.protected,
+      playedCardsCount: p.playedCards.length,
+      index: p.index
+    })),
+    deckCount: gameState.deck.length,
+    discardPile: gameState.discardPile,
+    currentPlayerIndex: gameState.currentPlayerIndex,
+    round: gameState.round,
+    targetScore: gameState.targetScore,
+    gameOver: gameState.gameOver,
+    removedCard: gameState.removedCard
+  };
+}
+
+function sendGameStateToAll() {
+  const state = getPublicGameState();
+  broadcastToAll({ type: 'game_state', gameState: state });
+  updateGameState(state);
+}
+
+function startPlayerTurnHost() {
+  const player = gameState.players[gameState.currentPlayerIndex];
+  if (player.eliminated) {
+    nextPlayerHost();
+    return;
+  }
+
+  // 清除保护
+  player.protected = false;
+
+  // 摸牌
+  if (gameState.deck.length === 0 && gameState.removedCard) {
+    // 使用暗牌
+    player.hand = gameState.removedCard;
+    gameState.removedCard = null;
+  } else if (gameState.deck.length > 0) {
+    player.hand = gameState.deck.pop();
+  }
+
+  // 检查伯爵夫人规则
+  const mustPlayCountess = checkCountessHost(player);
+
+  sendGameStateToAll();
+
+  // 通知当前玩家轮到ta了
+  if (player.peerId === localPlayer.peerId) {
+    myHand = player.hand ? [player.hand] : [];
+    isMyTurn = true;
+    renderMyHand();
+    showNotification('轮到你了！请选择一张牌打出');
+  } else if (connections[player.peerId]) {
+    connections[player.peerId].send({
+      type: 'your_turn',
+      yourHand: player.hand ? [player.hand] : [],
+      mustPlayCountess: mustPlayCountess
+    });
+  }
+}
+
+function checkCountessHost(player) {
+  if (!player.hand) return false;
+  return (player.hand.id === 'king' || player.hand.id === 'prince');
+  // 简化：只有手牌是国王/王子时才需要检查
+  // 实际上还需要检查是否有伯爵夫人在手
+  // 但这里简化处理，因为手牌只有1张
+}
+
+function nextPlayerHost() {
+  const active = gameState.players.filter(p => !p.eliminated);
+  if (active.length <= 1) {
+    endRoundHost(active || gameState.players);
+    return;
+  }
+  if (gameState.deck.length === 0 && !gameState.removedCard) {
+    // 牌库空，比较点数
+    let maxPower = -1;
+    let winner = active;
+    active.forEach(p => {
+      if (p.hand && p.hand.power > maxPower) {
+        maxPower = p.hand.power;
+        winner = p;
+      }
+    });
+    endRoundHost(winner);
+    return;
+  }
+  let idx = gameState.currentPlayerIndex;
+  do {
+    idx = (idx + 1) % gameState.players.length;
+  } while (gameState.players[idx].eliminated);
+  gameState.currentPlayerIndex = idx;
+  startPlayerTurnHost();
+}
+
+function endRoundHost(winner) {
+  winner.hearts++;
+  broadcastToAll({ type: 'notification', message: `🏆 ${winner.name} 赢得本轮！获得1个❤️（当前${winner.hearts}个）` });
+  if (winner.hearts >= gameState.targetScore) {
+    gameState.gameOver = true;
+    broadcastToAll({ type: 'round_end', message: `🎉 ${winner.name} 获得${gameState.targetScore}个❤️，赢得游戏！`, gameOver: true });
+    setTimeout(() => resetToLobby(), 3000);
+    return;
+  }
+  sendGameStateToAll();
+  setTimeout(() => startNewRoundHost(), 2000);
+}
+
+function hostPlayCard(playerPeerId, cardUid) {
+  const player = gameState.players.find(p => p.peerId === playerPeerId);
+  if (!player || !player.hand) return;
+
+  const card = player.hand;
+  player.hand = null;
+  gameState.discardPile.push(card);
+  player.playedCards.push(card);
+
+  sendGameStateToAll();
+
+  // 执行卡牌效果
+  executeCardEffectHost(player, card);
+}
+
+function executeCardEffectHost(player, card) {
+  const activeOthers = gameState.players.filter(p => !p.eliminated && p.peerId !== player.peerId);
+
+  switch(card.id) {
+    case 'guard':
+      if (activeOthers.length === 0) { nextPlayerHost(); return; }
+      // 需要等待玩家选择目标和猜测
+      sendToPlayer(player.peerId, {
+        type: 'choose_target',
+        action: 'guard',
+        targets: activeOthers.map(p => ({ peerId: p.peerId, name: p.name })),
+        message: '选择一名玩家，猜测其手牌'
+      });
+      break;
+    case 'priest':
+      if (activeOthers.length === 0) { nextPlayerHost(); return; }
+      sendToPlayer(player.peerId, {
+        type: 'choose_target',
+        action: 'priest',
+        targets: activeOthers.map(p => ({ peerId: p.peerId, name: p.name })),
+        message: '选择一名玩家，查看其手牌'
+      });
+      break;
+    case 'baron':
+      if (activeOthers.length === 0) { nextPlayerHost(); return; }
+      sendToPlayer(player.peerId, {
+        type: 'choose_target',
+        action: 'baron',
+        targets: activeOthers.map(p => ({ peerId: p.peerId, name: p.name })),
+        message: '选择一名玩家，比较手牌大小'
+      });
+      break;
+    case 'handmaid':
+      player.protected = true;
+      sendToPlayer(player.peerId, { type: 'notification', message: '🛡️ 你打出了侍女，直到下回合开始前免疫其他卡牌效果' });
+      sendGameStateToAll();
+      nextPlayerHost();
+      break;
+    case 'prince':
+      const allPlayers = gameState.players.filter(p => !p.eliminated);
+      sendToPlayer(player.peerId, {
+        type: 'choose_target',
+        action: 'prince',
+        targets: allPlayers.map(p => ({ peerId: p.peerId, name: p.name })),
+        message: '选择一名玩家（可包括自己），强制弃牌重抽'
+      });
+      break;
+    case 'king':
+      if (activeOthers.length === 0) { nextPlayerHost(); return; }
+      sendToPlayer(player.peerId, {
+        type: 'choose_target',
+        action: 'king',
+        targets: activeOthers.map(p => ({ peerId: p.peerId, name: p.name })),
+        message: '选择一名玩家，交换手牌'
+      });
+      break;
+    case 'countess':
+      sendToPlayer(player.peerId, { type: 'notification', message: '👸 打出了伯爵夫人，无特殊效果' });
+      nextPlayerHost();
+      break;
+    case 'princess':
+      eliminatePlayerHost(player, '打出公主');
+      sendToPlayer(player.peerId, { type: 'notification', message: '💔 你打出了公主，立即出局！' });
+      break;
+    default:
+      nextPlayerHost();
+  }
+}
+
+function eliminatePlayerHost(player, reason) {
+  player.eliminated = true;
+  if (player.hand) {
+    gameState.discardPile.push(player.hand);
+    player.hand = null;
+  }
+  player.protected = false;
+  broadcastToAll({ type: 'notification', message: `💀 ${player.name} ${reason}，出局！` });
+  sendGameStateToAll();
+  checkRoundEndHost();
+}
+
+function checkRoundEndHost() {
+  const active = gameState.players.filter(p => !p.eliminated);
+  if (active.length <= 1) {
+    endRoundHost(active || gameState.players);
+    return;
+  }
+  if (gameState.deck.length === 0 && !gameState.removedCard) {
+    let maxPower = -1;
+    let winner = active;
+    active.forEach(p => {
+      if (p.hand && p.hand.power > maxPower) {
+        maxPower = p.hand.power;
+        winner = p;
+      }
+    });
+    endRoundHost(winner);
+    return;
+  }
+  nextPlayerHost();
+}
+
+// 处理玩家选择的目标
+function handleTargetChosen(targetPeerId, action, extra) {
+  const player = gameState.players[gameState.currentPlayerIndex];
+  const target = gameState.players.find(p => p.peerId === targetPeerId);
+  if (!target) return;
+
+  switch(action) {
+    case 'guard':
+      const guess = extra.guess;
+      const guessDef = Object.values(CARD_DEFS).find(d => d.name === guess || d.id === guess);
+      if (guessDef && target.hand && target.hand.id === guessDef.id) {
+        broadcastToAll({ type: 'notification', message: `✅ ${player.name} 猜中了${target.name}的手牌！${target.name}出局！` });
+        eliminatePlayerHost(target, '被卫兵猜中');
+      } else {
+        broadcastToAll({ type: 'notification', message: `❌ ${player.name} 猜错了！` });
+        sendGameStateToAll();
+        nextPlayerHost();
+      }
+      break;
+    case 'priest':
+      if (target.hand) {
+        sendToPlayer(player.peerId, {
+          type: 'notification',
+          message: `🔍 ${target.name}的手牌是：${target.hand.name}（点数${target.hand.power}）`
+        });
+      }
+      sendGameStateToAll();
+      nextPlayerHost();
+      break;
+    case 'baron':
+      const myPower = player.playedCards[player.playedCards.length-1]?.power || 0;
+      const targetPower = target.hand?.power || 0;
+      if (myPower > targetPower) {
+        broadcastToAll({ type: 'notification', message: `⚔️ ${player.name}(${myPower}) > ${target.name}(${targetPower})，${target.name}出局！` });
+        eliminatePlayerHost(target, '男爵比大小失败');
+      } else if (myPower < targetPower) {
+        broadcastToAll({ type: 'notification', message: `💀 ${player.name}(${myPower}) < ${target.name}(${targetPower})，${player.name}出局！` });
+        eliminatePlayerHost(player, '男爵比大小失败');
+      } else {
+        broadcastToAll({ type: 'notification', message: '🤝 平局！无事发生' });
+        sendGameStateToAll();
+        nextPlayerHost();
+      }
+      break;
+    case 'prince':
+      if (target.hand) {
+        const discarded = target.hand;
+        gameState.discardPile.push(discarded);
+        target.playedCards.push(discarded);
+        if (discarded.id === 'princess') {
+          broadcastToAll({ type: 'notification', message: `💔 ${target.name}弃掉了公主，出局！` });
+          eliminatePlayerHost(target, '弃掉公主');
+          break;
+        }
+      }
+      target.hand = null;
+      if (gameState.deck.length > 0) {
+        target.hand = gameState.deck.pop();
+      } else if (gameState.removedCard) {
+        target.hand = gameState.removedCard;
+        gameState.removedCard = null;
+      }
+      broadcastToAll({ type: 'notification', message: `🔄 ${target.name}弃掉手牌并重抽` });
+      sendGameStateToAll();
+      nextPlayerHost();
+      break;
+    case 'king':
+      const temp = player.hand;
+      player.hand = target.hand;
+      target.hand = temp;
+      broadcastToAll({ type: 'notification', message: `👑 ${player.name}与${target.name}交换了手牌` });
+      sendGameStateToAll();
+      nextPlayerHost();
+      break;
+  }
+}
+
+// ==================== 客户端游戏逻辑 ====================
+function handleGameStartClient(publicState, hand) {
+  document.getElementById('room-panel').style.display = 'none';
+  document.getElementById('game-panel').style.display = 'block';
+  document.getElementById('discard-panel').style.display = 'block';
+  document.getElementById('target-score').textContent = publicState.targetScore;
+  updateGameState(publicState);
+  myHand = hand;
+  renderMyHand();
+}
+
+function startGameClient(state) {
+  handleGameStartClient(state.gameState, state.yourHand);
+}
+
+function updateGameState(state) {
+  if (!state) return;
+  document.getElementById('deck-count').textContent = state.deckCount;
+  document.getElementById('target-score').textContent = state.targetScore;
+  const cp = state.players[state.currentPlayerIndex];
+  document.getElementById('current-player-name').textContent = cp ? cp.name : '-';
+
+  // 渲染玩家
+  const grid = document.getElementById('game-players');
+  grid.innerHTML = state.players.map(p => {
+    let cls = 'player-slot';
+    if (p.index === state.currentPlayerIndex && !state.gameOver) cls += ' active';
+    if (p.eliminated) cls += ' eliminated';
+    if (p.peerId === localPlayer.peerId) cls += ' self';
+    const hearts = '❤️'.repeat(p.hearts);
+    return `
+      <div class="${cls}">
+        <div class="player-name">${p.name}${p.protected?' 🛡️':''}</div>
+        <div class="player-hearts">${hearts}</div>
+        <div class="player-status">${p.eliminated?'💀出局':''}</div>
+      </div>
+    `;
+  }).join('');
+
+  // 渲染弃牌堆
+  if (state.discardPile) {
+    document.getElementById('discard-area').innerHTML = state.discardPile.map(c => createCardHTML(c)).join('');
+  }
+}
+
+function renderMyHand() {
+  const area = document.getElementById('my-hand-area');
+  if (myHand.length === 0) {
+    area.innerHTML = '<div style="color:#a08cc0;font-size:0.9em">等待手牌...</div>';
+    return;
+  }
+  area.innerHTML = '<div style="font-size:0.8em;color:#a08cc0;margin-bottom:4px">🃏 我的手牌（点击选择打出）</div>' +
+    '<div class="cards-row">' +
+    myHand.map(c => `
+      <div class="card" onclick="selectCardToPlay('${c.uid}')" id="hand-card-${c.uid}">
+        <div class="card-icon">${c.icon}</div>
+        <div class="card-name">${c.name}</div>
+        <div class="card-power">${c.power}</div>
+        <div class="card-skill">${c.skill}</div>
+      </div>
+    `).join('') +
+    '</div>';
+}
+
+let selectedCardUid = null;
+
+function selectCardToPlay(uid) {
+  if (!isMyTurn) { showNotification('还没轮到你'); return; }
+  // 取消之前的选择
+  document.querySelectorAll('.card.selected').forEach(el => el.classList.remove('selected'));
+  selectedCardUid = uid;
+  document.getElementById('hand-card-' + uid)?.classList.add('selected');
+  document.getElementById('action-area').innerHTML = `
+    <button class="btn primary" onclick="confirmPlayCard()" style="margin-top:8px">✅ 打出此牌</button>
+    <button class="btn" onclick="cancelSelection()">取消</button>
+  `;
+}
+
+function cancelSelection() {
+  selectedCardUid = null;
+  document.querySelectorAll('.card.selected').forEach(el => el.classList.remove('selected'));
+  document.getElementById('action-area').innerHTML = '';
+}
+
+function confirmPlayCard() {
+  if (!selectedCardUid || !isMyTurn) return;
+  if (localPlayer.isHost) {
+    // 房主直接处理
+    hostPlayCard(localPlayer.peerId, selectedCardUid);
+    isMyTurn = false;
+    myHand = [];
+    selectedCardUid = null;
+    renderMyHand();
+    document.getElementById('action-area').innerHTML = '';
+  } else {
+    // 发送给房主
+    sendToHost({ type: 'play_card', cardUid: selectedCardUid });
+    isMyTurn = false;
+    myHand = [];
+    selectedCardUid = null;
+    renderMyHand();
+    document.getElementById('action-area').innerHTML = '<div style="color:#a08cc0">等待其他玩家...</div>';
+  }
+}
+
+function showTargetSelection(data) {
+  pendingAction = data;
+  const targets = data.targets;
+  let html = '<div style="margin-top:8px"><strong>' + data.message + '</strong></div>';
+  html += '<div class="cards-row" style="margin-top:8px">';
+  targets.forEach(t => {
+    html += `<button class="btn" onclick="chooseTarget('${t.peerId}')">${t.name}</button>`;
+  });
+  html += '</div>';
+  document.getElementById('action-area').innerHTML = html;
+}
+
+function chooseTarget(targetPeerId) {
+  if (!pendingAction) return;
+  const action = pendingAction.action;
+
+  if (action === 'guard') {
+    // 需要猜测手牌
+    const guess = prompt('请猜测该玩家的手牌（不能猜卫兵）：\n神父、男爵、侍女、王子、国王、伯爵夫人、公主', '神父');
+    if (!guess) return;
+    if (localPlayer.isHost) {
+      handleTargetChosen(targetPeerId, 'guard', { guess });
+    } else {
+      sendToHost({ type: 'target_chosen', targetPeerId, action: 'guard', extra: { guess } });
+    }
+  } else {
+    if (localPlayer.isHost) {
+      handleTargetChosen(targetPeerId, action, {});
+    } else {
+      sendToHost({ type: 'target_chosen', targetPeerId, action, extra: {} });
+    }
+  }
+  pendingAction = null;
+  document.getElementById('action-area').innerHTML = '<div style="color:#a08cc0">等待...</div>';
+}
+
+// ==================== 消息路由（处理来自其他玩家的消息） ====================
+// 扩展 handleMessage 中房主侧的处理
+const originalHandleMessage = handleMessage;
+handleMessage = function(fromPeerId, data) {
+  if (localPlayer.isHost) {
+    switch(data.type) {
+      case 'play_card':
+        myHand = []; // 房主自己的手牌清掉（如果之前有）
+        hostPlayCard(fromPeerId, data.cardUid);
+        return;
+      case 'target_chosen':
+        handleTargetChosen(data.targetPeerId, data.action, data.extra || {});
+        return;
+    }
+  }
+  originalHandleMessage(fromPeerId, data);
+};
+
+// ==================== UI 工具 ====================
+function createCardHTML(card) {
+  return `
+    <div class="card" style="cursor:default">
+      <div class="card-icon">${card.icon}</div>
+      <div class="card-name">${card.name}</div>
+      <div class="card-power">${card.power}</div>
+      <div class="card-skill">${card.skill}</div>
+    </div>
+  `;
+}
+
+function showNotification(msg) {
+  const el = document.getElementById('notification');
+  el.textContent = msg;
+  el.style.display = 'block';
+  el.style.animation = 'none';
+  el.offsetHeight; // reflow
+  el.style.animation = 'fadeInOut 2.5s forwards';
+  setTimeout(() => { el.style.display = 'none'; }, 2500);
+}
+
+function resetToLobby() {
+  gameState = null;
+  myHand = [];
+  isMyTurn = false;
+  selectedCardUid = null;
+  document.getElementById('game-panel').style.display = 'none';
+  document.getElementById('discard-panel').style.display = 'none';
+  document.getElementById('room-panel').style.display = 'block';
+  document.getElementById('action-area').innerHTML = '';
+  document.getElementById('my-hand-area').innerHTML = '';
+}
+
+// ==================== 初始化 ====================
+window.addEventListener('load', () => {
+  initPeer();
+});
+
+// 页面关闭时清理
+window.addEventListener('beforeunload', () => {
+  if (peer) peer.destroy();
+});
+</script>
+</body>
+</html>
